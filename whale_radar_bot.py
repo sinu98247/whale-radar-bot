@@ -138,7 +138,7 @@ def analyze(sym, kl, oi_chg, funding):
     stage = 1
     if score >= 35: stage = 2
     if score >= 50 and squeeze_pct >= 60: stage = 3
-    if (broke_out and vol_spike) or (score >= 45 and squeeze_released and prc_s > 0.1):
+        if (broke_out and vol_spike and score >= 35) or (score >= 45 and squeeze_released and prc_s > 0.1):
         stage = 4
 
     chg7 = (last / c[max(0, N - 43)] - 1) * 100

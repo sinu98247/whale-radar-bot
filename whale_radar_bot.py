@@ -1,23 +1,28 @@
 # -*- coding: utf-8 -*-
 """
-세력 매집 레이더 — 텔레그램 알림 봇
+세력 매집 레이더 — 텔레그램 알림 봇 (v2)
 - 바이낸스 USDT 마켓 상위 코인을 4시간봉 기준으로 스캔
 - 7개 매집 신호를 100점 만점으로 점수화, 4단계 분류
-- 단계 상승(②→③, →④) 시에만 텔레그램 알림 (중복 방지: state 파일)
+- 단계 상승(→③, →④) 시에만 텔레그램 알림 (중복 방지: state 파일)
 - GitHub Actions 스케줄 실행용 (환경변수: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID)
+
+v2 변경
+- 시세 주소를 지역 제한 없는 미러(data-api.binance.vision)로 변경
+- ④단계(발사트리거)는 매집점수 35점 이상일 때만 인정 (급등 추격 신호 제거)
+- OBV 괴리를 '평균거래량 대비 캔들당 순매집량'으로 정규화
 """
 import os, re, json, time, math, sys
 from datetime import datetime, timezone, timedelta
 import requests
 
 # ================= 설정 =================
-TOP_N          = 80          # 거래대금 상위 N개
-INTERVAL       = "4h"        # 분석 봉
-KLINES         = 200
-ALERT_MIN_STAGE = 3          # 이 단계 이상 진입 시 알림 (3=압축완료, 4=발사트리거)
-COOLDOWN_HOURS = 24          # 같은 코인·같은 단계 재알림 쿨다운
-STATE_FILE     = "state/whale_state.json"
-MIN_QUOTE_VOL  = 3_000_000   # 24h 거래대금 최소 (USDT)
+TOP_N           = 80          # 거래대금 상위 N개
+INTERVAL        = "4h"        # 분석 봉
+KLINES          = 200
+ALERT_MIN_STAGE = 3           # 이 단계 이상 진입 시 알림 (3=압축완료, 4=발사트리거)
+COOLDOWN_HOURS  = 24          # 같은 코인·같은 단계 재알림 쿨다운
+STATE_FILE      = "state/whale_state.json"
+MIN_QUOTE_VOL   = 3_000_000   # 24h 거래대금 최소 (USDT)
 
 SPOT = "https://data-api.binance.vision"
 FAPI = "https://fapi.binance.com"
@@ -28,7 +33,7 @@ KST = timezone(timedelta(hours=9))
 
 # ================= 유틸 =================
 S = requests.Session()
-S.headers["User-Agent"] = "whale-radar/1.0"
+S.headers["User-Agent"] = "whale-radar/2.0"
 
 def jget(url, params=None, retries=3):
     for i in range(retries):
@@ -61,7 +66,7 @@ def sma(arr, p, i): return sum(arr[i - p + 1:i + 1]) / p
 def stdev(arr, p, i, m):
     return math.sqrt(sum((v - m) ** 2 for v in arr[i - p + 1:i + 1]) / p)
 
-# ================= 분석 (대시보드와 동일 로직) =================
+# ================= 분석 =================
 def analyze(sym, kl, oi_chg, funding):
     N = len(kl)
     o  = [float(k[1]) for k in kl]; h = [float(k[2]) for k in kl]
@@ -69,12 +74,12 @@ def analyze(sym, kl, oi_chg, funding):
     v  = [float(k[5]) for k in kl]; tb = [float(k[9]) for k in kl]
     look = min(42, N - 1)
 
-    # 1) OBV 괴리 (0~25)
+    # 1) OBV 괴리 (0~25): 캔들당 순매집량이 평균거래량의 몇 %인가
     obv = [0.0]
     for i in range(1, N):
         obv.append(obv[-1] + (v[i] if c[i] > c[i-1] else -v[i] if c[i] < c[i-1] else 0))
     avg_v_look = (sum(v[-look:]) / look) or 1e-12
-    obv_norm = raw_slope(obv[-look:]) / avg_v_look  # 캔들당 순매집량 / 평균거래량
+    obv_norm = raw_slope(obv[-look:]) / avg_v_look
     prc_s = lin_slope(c[-look:])
     obv_div = 0.0
     if obv_norm > 0.08 and abs(prc_s) < 0.15:
@@ -138,16 +143,16 @@ def analyze(sym, kl, oi_chg, funding):
     stage = 1
     if score >= 35: stage = 2
     if score >= 50 and squeeze_pct >= 60: stage = 3
-        if (broke_out and vol_spike and score >= 35) or (score >= 45 and squeeze_released and prc_s > 0.1):
+    if (broke_out and vol_spike and score >= 35) or (score >= 45 and squeeze_released and prc_s > 0.1):
         stage = 4
 
     chg7 = (last / c[max(0, N - 43)] - 1) * 100
 
-    return dict(symbol=sym.replace("USDT",""), pair=sym, score=score, stage=stage,
-                obv_div=obv_div, vol_trend=vol_trend, v_ratio=round(v_ratio,2),
-                squeeze=squeeze_pct, taker=round(taker_r*100,1),
+    return dict(symbol=sym.replace("USDT", ""), pair=sym, score=score, stage=stage,
+                obv_div=obv_div, vol_trend=vol_trend, v_ratio=round(v_ratio, 2),
+                squeeze=squeeze_pct, taker=round(taker_r * 100, 1),
                 absorb=absorb, oi_chg=oi_chg, funding=funding,
-                chg7=round(chg7,1), box_hi=box_hi, box_lo=box_lo,
+                chg7=round(chg7, 1), box_hi=box_hi, box_lo=box_lo,
                 broke_out=broke_out, vol_spike=vol_spike, price=last)
 
 # ================= 텔레그램 =================
@@ -162,6 +167,8 @@ def tg_send(text):
               "disable_web_page_preview": True}, timeout=15)
     if not r.ok:
         print("[텔레그램 실패]", r.text)
+    else:
+        print("[텔레그램 전송 완료]")
 
 def fp(x):
     return f"{x:,.6g}" if x < 1 else f"{x:,.4g}" if x < 1000 else f"{x:,.0f}"
@@ -179,7 +186,8 @@ def format_alert(r, prev_stage):
     fd = f"{r['funding']*100:.4f}%" if r["funding"] is not None else "–"
     lines.append(f"├ OI {oi} · 펀딩 {fd}")
     if r["stage"] == 4:
-        trig = " + ".join(filter(None, ["박스돌파" if r["broke_out"] else "", "거래량급증" if r["vol_spike"] else ""])) or "압축해제"
+        trig = " + ".join(filter(None, ["박스돌파" if r["broke_out"] else "",
+                                        "거래량급증" if r["vol_spike"] else ""])) or "압축해제"
         lines.append(f"└ 트리거: {trig} · 박스상단 ${fp(r['box_hi'])}")
     else:
         lines.append(f"└ 감시선: 박스상단 <b>${fp(r['box_hi'])}</b> 돌파+거래량 2배 시 발사 판정")
@@ -235,10 +243,10 @@ def main():
             results.append(analyze(sym, kl, oi_chg, fund_map.get(sym)))
         except Exception as e:
             print(f"[스킵] {sym}: {e}")
-        if i % 10 == 9: time.sleep(1)   # 레이트리밋 여유
+        if i % 10 == 9: time.sleep(1)
 
     results.sort(key=lambda r: -r["score"])
-    counts = {s: sum(1 for r in results if r["stage"] == s) for s in (1,2,3,4)}
+    counts = {s: sum(1 for r in results if r["stage"] == s) for s in (1, 2, 3, 4)}
     print(f"분석 {len(results)}개 · 단계분포 ①{counts[1]} ②{counts[2]} ③{counts[3]} ④{counts[4]}")
 
     # ---- 알림 판정 ----
@@ -253,37 +261,34 @@ def main():
         stage_up = r["stage"] > prev_stage
         cooled = True
         if last_alert and prev.get("alert_stage") == r["stage"]:
-            dt = now - datetime.fromisoformat(last_alert)
-            cooled = dt > timedelta(hours=COOLDOWN_HOURS)
-        if stage_up or (r["stage"] >= ALERT_MIN_STAGE and cooled and prev.get("alert_stage") != r["stage"]):
+            cooled = (now - datetime.fromisoformat(last_alert)) > timedelta(hours=COOLDOWN_HOURS)
+        if stage_up or (cooled and prev.get("alert_stage") != r["stage"]):
             alerts.append((r, prev_stage))
             state[r["pair"]] = {"stage": r["stage"], "alerted_at": now_iso,
                                 "alert_stage": r["stage"], "score": r["score"]}
         else:
             state.setdefault(r["pair"], {})["stage"] = r["stage"]
 
-    # 단계가 내려간 코인은 상태 갱신 (다음 재진입 시 다시 알림 가능)
+    # 단계가 내려간 코인은 상태 갱신 (재진입 시 다시 알림 가능)
     for r in results:
         if r["pair"] in state and r["stage"] < state[r["pair"]].get("stage", 0):
             state[r["pair"]]["stage"] = r["stage"]
 
     if alerts:
-        head = f"📡 <b>세력 매집 레이더</b> · {now:%m/%d %H:%M} KST · {INTERVAL}봉\n" \
-               f"③압축완료 {counts[3]}개 · ④발사트리거 {counts[4]}개\n" + "─" * 22
+        head = (f"📡 <b>세력 매집 레이더</b> · {now:%m/%d %H:%M} KST · {INTERVAL}봉\n"
+                f"③압축완료 {counts[3]}개 · ④발사트리거 {counts[4]}개\n" + "─" * 22)
         body = "\n\n".join(format_alert(r, p) for r, p in alerts[:12])
-        tail = ""
-        if len(alerts) > 12: tail = f"\n\n…외 {len(alerts)-12}건"
+        tail = f"\n\n…외 {len(alerts)-12}건" if len(alerts) > 12 else ""
         tg_send(head + "\n" + body + tail +
                 "\n\n<i>확률적 신호이며 상승을 보장하지 않습니다. 하방 이탈 가능성 상존.</i>")
         print(f"알림 발송: {len(alerts)}건 →", ", ".join(r["symbol"] for r, _ in alerts))
     else:
         print("신규 알림 없음")
 
-    # 매일 09시 부근 실행이면 상위 랭킹 요약 발송 (선택)
+    # 오전 8~9시(KST) 실행분에는 매집 랭킹 TOP10 요약
     if now.hour in (8, 9) and results:
-        top = results[:10]
         msg = [f"🌅 <b>오전 매집 랭킹 TOP10</b> · {now:%m/%d} · {INTERVAL}봉"]
-        for i, r in enumerate(top, 1):
+        for i, r in enumerate(results[:10], 1):
             st_icon = ["", "①", "②", "③", "④"][r["stage"]]
             msg.append(f"{i}. {st_icon} <b>{r['symbol']}</b> {r['score']}점 · 압축{r['squeeze']}% · 7일{r['chg7']:+.1f}%")
         tg_send("\n".join(msg))

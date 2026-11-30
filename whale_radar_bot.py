@@ -19,7 +19,7 @@ COOLDOWN_HOURS = 24          # 같은 코인·같은 단계 재알림 쿨다운
 STATE_FILE     = "state/whale_state.json"
 MIN_QUOTE_VOL  = 3_000_000   # 24h 거래대금 최소 (USDT)
 
-SPOT = "https://api.binance.com"
+SPOT = "https://data-api.binance.vision"
 FAPI = "https://fapi.binance.com"
 EXCLUDE = re.compile(r"^(USDC|FDUSD|TUSD|BUSD|DAI|EUR|GBP|AUD|TRY|BRL|USDP|PAXG|WBTC|WBETH|USD1|XUSD)USDT$")
 LEVER   = re.compile(r"(UP|DOWN|BULL|BEAR)USDT$")

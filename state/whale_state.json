@@ -10,5 +10,23 @@
   "alerted_at": "2026-11-30T18:17:10.082556+09:00",
   "alert_stage": 4,
   "score": 6
+ },
+ "RWUSDUSDT": {
+  "stage": 3,
+  "alerted_at": "2026-12-06T02:06:13.955908+09:00",
+  "alert_stage": 3,
+  "score": 51
+ },
+ "ALGOUSDT": {
+  "stage": 4,
+  "alerted_at": "2026-12-06T02:06:13.955908+09:00",
+  "alert_stage": 4,
+  "score": 41
+ },
+ "CKBUSDT": {
+  "stage": 4,
+  "alerted_at": "2026-12-06T02:06:13.955908+09:00",
+  "alert_stage": 4,
+  "score": 39
  }
 }

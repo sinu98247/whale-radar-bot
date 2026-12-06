@@ -18,13 +18,13 @@
   "score": 51
  },
  "ALGOUSDT": {
-  "stage": 4,
+  "stage": 2,
   "alerted_at": "2026-12-06T02:06:13.955908+09:00",
   "alert_stage": 4,
   "score": 41
  },
  "CKBUSDT": {
-  "stage": 4,
+  "stage": 2,
   "alerted_at": "2026-12-06T02:06:13.955908+09:00",
   "alert_stage": 4,
   "score": 39

@@ -28,5 +28,11 @@
   "alerted_at": "2026-12-06T02:06:13.955908+09:00",
   "alert_stage": 4,
   "score": 39
+ },
+ "币安人生USDT": {
+  "stage": 4,
+  "alerted_at": "2026-12-07T16:54:03.898285+09:00",
+  "alert_stage": 4,
+  "score": 36
  }
 }

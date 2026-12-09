@@ -12,7 +12,7 @@
   "score": 6
  },
  "RWUSDUSDT": {
-  "stage": 2,
+  "stage": 1,
   "alerted_at": "2026-12-06T02:06:13.955908+09:00",
   "alert_stage": 3,
   "score": 51
@@ -34,5 +34,11 @@
   "alerted_at": "2026-12-07T16:54:03.898285+09:00",
   "alert_stage": 4,
   "score": 36
+ },
+ "EDENUSDT": {
+  "stage": 4,
+  "alerted_at": "2026-12-09T20:06:55.623029+09:00",
+  "alert_stage": 4,
+  "score": 44
  }
 }

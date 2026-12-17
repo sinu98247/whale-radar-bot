@@ -30,10 +30,10 @@
   "score": 39
  },
  "币安人生USDT": {
-  "stage": 1,
-  "alerted_at": "2026-12-07T16:54:03.898285+09:00",
-  "alert_stage": 4,
-  "score": 36
+  "stage": 3,
+  "alerted_at": "2026-12-18T05:31:01.153302+09:00",
+  "alert_stage": 3,
+  "score": 50
  },
  "EDENUSDT": {
   "stage": 1,
@@ -46,5 +46,11 @@
   "alerted_at": "2026-12-14T15:22:08.414521+09:00",
   "alert_stage": 3,
   "score": 50
+ },
+ "EGLDUSDT": {
+  "stage": 4,
+  "alerted_at": "2026-12-18T05:31:01.153302+09:00",
+  "alert_stage": 4,
+  "score": 45
  }
 }
